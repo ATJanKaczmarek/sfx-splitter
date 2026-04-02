@@ -18,8 +18,23 @@ brew install ffmpeg
 # Split a specific file
 python3 split_sfx.py my-sound-pack.mp3
 
+# Split multiple files using a wildcard
+python3 split_sfx.py "sfx_*.mp3"
+
 # Split all known packages at once
 python3 split_sfx.py
+
+# Preview without writing any files
+python3 split_sfx.py my-sound-pack.mp3 --dry-run
+
+# Skip clips shorter than 0.3 seconds
+python3 split_sfx.py my-sound-pack.mp3 --min-duration 0.3
+
+# Normalize volume of all clips to -23 LUFS
+python3 split_sfx.py my-sound-pack.mp3 --normalize
+
+# Combine flags
+python3 split_sfx.py "sfx_*.mp3" --dry-run --min-duration 0.5 --normalize
 ```
 
 The script creates a subfolder named after the audio file and places all extracted clips inside it.
@@ -35,11 +50,21 @@ SFX/
     └── ...
 ```
 
+## Options
+
+| Flag | Description |
+|---|---|
+| `--dry-run` | Calculate and display segments without writing any files |
+| `--min-duration SEC` | Skip segments shorter than `SEC` seconds (e.g. `0.3`) |
+| `--normalize` | Normalize the volume of every clip to -23 LUFS using ffmpeg's `loudnorm` filter |
+
 ## How It Works
 
 1. **Silence detection** – ffmpeg's `silencedetect` filter scans the audio for quiet gaps between sounds.
-2. **Segment extraction** – Each non-silent region is extracted as a separate file (with a small padding around it to avoid cutting too sharply).
-3. **Smart pairing** – The script correctly handles edge cases like files that start or end with silence, and consecutive silences with very short sounds between them.
+2. **Auto-tuning** – For unknown files, the script automatically tests multiple silence threshold values and picks the one that yields the most plausible number of segments.
+3. **Segment filtering** – Segments shorter than `--min-duration` are discarded before extraction.
+4. **Segment extraction** – Each non-silent region is extracted as a separate file (with a small padding to avoid cutting too sharply).
+5. **Optional normalization** – All clips can be normalized to a consistent loudness level (-23 LUFS).
 
 ## Configuration
 
@@ -49,12 +74,12 @@ At the top of `split_sfx.py` you can configure the path to your SFX folder:
 SFX_DIR = "/Volumes/MicroSD/SFX"
 ```
 
-For files already in the `PACKAGES` list, parameters are pre-tuned per file. For unknown new files, these defaults are used:
+For files already in the `PACKAGES` list, parameters are pre-tuned per file. For new/unknown files, the script runs **auto-tuning** to pick a suitable `silence_dur` and falls back to these defaults:
 
 | Parameter | Default | Description |
 |---|---|---|
 | `noise` | `-35dB` | Noise threshold – audio below this level counts as silence |
-| `silence_dur` | `0.3` | Minimum silence duration in seconds to trigger a split |
+| `silence_dur` | auto | Minimum silence duration in seconds to trigger a split |
 | `padding` | `0.05` | Seconds of padding added around each extracted clip |
 
 To permanently add a new file with custom parameters, add an entry to the `PACKAGES` list in the script:
